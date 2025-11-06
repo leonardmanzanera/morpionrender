@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard Morpion — Parties en direct</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0a0a0a; --card:#151515; --txt:#eee; --muted:#aaa;
+      --x:#00ffff; --o:#ffd700; --outline:#2a2a2a; --accent:#6c5ce7; --danger:#b33939; --primary:#0984e3; --ok:#00c853; --warn:#f1c40f;
+      --fade: rgba(255,255,255,0.06);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0}
+    body{background:var(--bg);color:var(--txt);font-family:'Poppins',sans-serif;padding:16px}
+
+    h1{margin:0 0 12px;font-size:22px}
+
+    /* ==== LAYOUT ==== */
+    .layout{display:grid; grid-template-columns: 2fr 1fr; gap:14px; height: calc(100vh - 60px);}
+    @media (max-width: 1000px){ .layout{grid-template-columns:1fr; height:auto;} }
+
+    /* ==== PANELS ==== */
+    .panel{
+      background:var(--card); border:1px solid var(--outline); border-radius:14px; padding:0;
+      display:flex; flex-direction:column; min-height:0;
+    }
+    .panel-header{
+      position:sticky; top:0; z-index:5; background:linear-gradient(0deg, rgba(0,0,0,0), rgba(0,0,0,.25)), var(--card);
+      border-bottom:1px solid var(--outline); padding:10px 12px;
+      display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;
+    }
+    .panel-header .title{font-size:16px; font-weight:800}
+    .panel-body{padding:12px; overflow:auto; min-height:0; flex:1}
+
+    /* Controls */
+    .controls{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+    .controls .group{display:flex; gap:8px; align-items:center}
+    input[type="text"], select{
+      background:#1d1d1d; color:var(--txt); border:1px solid var(--outline); border-radius:10px; padding:8px 10px; font-weight:600;
+    }
+    .btn{
+      background:var(--primary); border:1px solid var(--outline); color:#fff; padding:8px 12px; border-radius:10px; cursor:pointer; font-weight:700; font-size:13px;
+    }
+    .btn.secondary{background:#222}
+    .btn.ok{background:var(--ok)}
+    .btn:disabled{opacity:.5; cursor:not-allowed}
+
+    /* Pagination footer */
+    .panel-footer{
+      border-top:1px solid var(--outline); padding:8px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px;
+    }
+    .pageinfo{font-size:12px; color:var(--muted)}
+
+    /* ==== LEFT: CARDS ==== */
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap:12px;
+    }
+
+    .card{
+      background:var(--card);
+      border:1px solid var(--outline);
+      border-radius:16px;
+      padding:10px;
+      display:flex; flex-direction:column; gap:8px;
+      min-height:220px;
+      transition: opacity .3s ease, transform .2s ease, filter .3s ease;
+    }
+    .card.fading{opacity:.3; filter:grayscale(.25)}
+    .header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .room{font-weight:800;letter-spacing:1px;font-size:14px}
+    .status{font-size:11px;padding:3px 7px;border-radius:999px;border:1px solid var(--outline);color:#ddd}
+    .status.playing{border-color:#2e7d32;color:#9be7a8}
+    .status.draw{border-color:#616161;color:#dcdcdc}
+    .status.winX{border-color:var(--x); color:var(--x)}
+    .status.winO{border-color:var(--o); color:var(--o)}
+
+    .names{display:flex;justify-content:space-between;font-size:12px}
+    .names .x{color:var(--x);font-weight:700}
+    .names .o{color:var(--o);font-weight:700}
+
+    .board{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:2px; user-select:none}
+    .cell{
+      aspect-ratio:1; display:flex; align-items:center; justify-content:center;
+      background:#1f1f1f; border:1px solid #2a2a2a; border-radius:10px;
+      font-weight:900; font-size:18px; color:#ddd; position:relative;
+    }
+    .cell.X{ color:var(--x); text-shadow:0 0 10px rgba(0,255,255,.25) }
+    .cell.O{ color:var(--o); text-shadow:0 0 10px rgba(255,215,0,.25) }
+    .cell.last::after{ content:''; position:absolute; inset:0; border-radius:10px; border:2px solid rgba(255,255,255,.25); box-shadow:0 0 12px rgba(255,255,255,.2) inset; }
+    .cell.win{ background:rgba(46, 204, 113, .18); box-shadow:0 0 18px rgba(46, 204, 113, .25) inset; }
+
+    .footer{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px}
+    .turn{font-size:12px; color:var(--muted)}
+    .pill-turn{border:1px solid var(--outline); border-radius:999px; padding:2px 8px; font-size:11px}
+    .pill-turn.X{color:var(--x); border-color:var(--x)}
+    .pill-turn.O{color:var(--o); border-color:var(--o)}
+    .open{background:#222; color:#fff; border:1px solid var(--outline); border-radius:10px; padding:6px 8px; font-size:12px; cursor:pointer}
+    .open:hover{filter:brightness(1.1)}
+
+    /* Density: compact */
+    .compact .card{min-height:200px}
+    .compact .cell{font-size:16px}
+
+    /* ==== RIGHT: TOURNAMENT ==== */
+    .side-wrap{display:flex; flex-direction:column; gap:12px; padding:12px}
+    .sticky-actions{position:sticky; top:0; background:linear-gradient(0deg, rgba(0,0,0,0), rgba(0,0,0,.25)), var(--card); z-index:5; padding-bottom:8px; border-bottom:1px solid var(--outline)}
+    .hint{font-size:12px; color:var(--muted)}
+
+    .lobby-list{display:flex; flex-wrap:wrap; gap:8px}
+    .pill{padding:6px 10px; border-radius:999px; background:#222; border:1px solid var(--outline); font-size:12px}
+
+    .bracket{display:flex; gap:14px; overflow-x:auto; padding-bottom:6px}
+    .round{min-width:220px}
+    .round h4{margin:6px 0; font-size:14px}
+    .match{border:1px solid var(--outline); border-radius:10px; padding:8px; margin-bottom:8px; font-size:12px; background:#171717}
+    .match .names{font-size:12px; justify-content:space-between}
+    .match .status{margin-top:6px; display:inline-block}
+    .winner{color:var(--ok); font-weight:800}
+    .progress{font-size:12px; color:var(--muted); margin:6px 0 2px}
+
+    /* Progression panel */
+    .prog{border:1px dashed var(--outline); border-radius:12px; padding:8px}
+    .prog h5{margin:0 0 6px; font-size:13px}
+    .listline{display:flex; flex-wrap:wrap; gap:6px}
+    .tag{padding:4px 8px; border-radius:999px; font-size:12px; border:1px solid var(--outline)}
+    .tag.ok{color:var(--ok); border-color:var(--ok)}
+    .tag.mid{color:var(--warn); border-color:var(--warn)}
+    .tag.off{color:#8e8e8e; border-color:#666}
+
+    /* Toasts */
+    .toasts{position:fixed; right:12px; bottom:12px; display:flex; flex-direction:column; gap:8px; z-index:9999}
+    .toast{background:#1b1b1b; border:1px solid var(--outline); color:#fff; padding:8px 10px; border-radius:10px; font-size:12px; box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  </style>
+</head>
+<body>
+  <h1>Dashboard — Parties en direct</h1>
+
+  <div class="layout">
+    <!-- Panel LEFT: Parties en direct -->
+    <div class="panel" id="panel-left">
+      <div class="panel-header">
+        <div class="title">Parties actives</div>
+        <div class="controls">
+          <div class="group">
+            <input type="text" id="search" placeholder="Recherche (code/pseudo)">
+            <select id="filter">
+              <option value="all">Tous</option>
+              <option value="playing">En cours</option>
+              <option value="recent">Terminés (&lt; 30 s)</option>
+            </select>
+            <select id="density">
+              <option value="std">Standard</option>
+              <option value="compact">Compact</option>
+            </select>
+            <select id="pageSize">
+              <option value="12">12 par vue</option>
+              <option value="15" selected>15 par vue</option>
+              <option value="all">Tous</option>
+            </select>
+          </div>
+          <div class="group">
+            <button class="btn secondary" id="prevPage">◀︎</button>
+            <button class="btn secondary" id="nextPage">▶︎</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="meta" style="display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:0 0 10px;">
+          <div id="count">0 parties actives</div>
+          <div class="legend" style="display:flex;gap:8px;flex-wrap:wrap">
+            <span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--x);display:inline-block"></span> X</span>
+            <span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--o);display:inline-block"></span> O</span>
+            <span>• Statut : <em>playing</em> | <em>win:X</em> | <em>win:O</em> | <em>draw</em></span>
+          </div>
+        </div>
+        <div id="cards" class="grid"></div>
+      </div>
+      <div class="panel-footer">
+        <div class="pageinfo" id="pageinfo">—</div>
+        <div class="pagebtns">
+          <button class="btn secondary" id="prevPage2">◀︎</button>
+          <button class="btn secondary" id="nextPage2">▶︎</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel RIGHT: Tournoi -->
+    <div class="panel" id="panel-right">
+      <div class="side-wrap">
+        <div class="sticky-actions">
+          <h3 style="margin:6px 0 8px">Tournoi — Élimination simple</h3>
+          <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px">
+            <button class="btn" id="btn-start" onclick="startElim()">Lancer le tour 1</button>
+            <button class="btn secondary" id="btn-next" onclick="nextRound()" disabled>Lancer le tour suivant</button>
+            <button class="btn" style="background: var(--danger)" id="btn-reset" onclick="resetTournament()">Réinitialiser</button>
+          </div>
+          <div class="hint">Les élèves s’inscrivent depuis la page d’accueil (“S’inscrire au tournoi”).</div>
+        </div>
+
+        <div>
+          <h4>Inscrits</h4>
+          <div id="lobby" class="lobby-list"></div>
+        </div>
+
+        <div>
+          <div class="progress" id="roundProgress"></div>
+          <h4>Bracket</h4>
+          <div id="bracket" class="bracket"></div>
+          <div id="champion" class="winner" style="font-size:16px; font-weight:800; margin-top:8px"></div>
+        </div>
+
+        <div class="prog">
+          <h5>Progression</h5>
+          <div style="margin:6px 0 4px; font-size:12px; color:var(--muted)">🟢 Qualifiés</div>
+          <div id="prog-ok" class="listline"></div>
+          <div style="margin:8px 0 4px; font-size:12px; color:var(--muted)">🟡 En cours</div>
+          <div id="prog-mid" class="listline"></div>
+          <div style="margin:8px 0 4px; font-size:12px; color:var(--muted)">⚫️ Éliminés</div>
+          <div id="prog-off" class="listline"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script>
+    const socket = io();
+
+    /* =======================
+       STORE & STATE
+    ======================= */
+    const store = new Map();            // room -> {summary, finishedAt?:ms, fading?:bool}
+    const FINISH_TTL_MS = 30000;        // 30 s disparition
+    let page = 0;
+    let pageSize = 15;                  // default
+    let density = 'std';                // 'std' | 'compact'
+    let filterMode = 'all';             // 'all' | 'playing' | 'recent'
+    let searchTerm = '';
+
+    // Elements
+    const cardsEl = document.getElementById('cards');
+    const countEl = document.getElementById('count');
+    const pageinfoEl = document.getElementById('pageinfo');
+    const toastsEl = document.getElementById('toasts');
+
+    // Controls
+    const searchEl = document.getElementById('search');
+    const filterEl = document.getElementById('filter');
+    const densityEl = document.getElementById('density');
+    const pageSizeEl = document.getElementById('pageSize');
+    const prevBtns = [document.getElementById('prevPage'), document.getElementById('prevPage2')];
+    const nextBtns = [document.getElementById('nextPage'), document.getElementById('nextPage2')];
+    prevBtns.forEach(b=>b.onclick = ()=>{ if (page>0){ page--; render(); }});
+    nextBtns.forEach(b=>b.onclick = ()=>{ page++; render(); });
+    searchEl.oninput = ()=>{ searchTerm = (searchEl.value||'').trim().toLowerCase(); page=0; render(); };
+    filterEl.onchange = ()=>{ filterMode = filterEl.value; page=0; render(); };
+    densityEl.onchange = ()=>{
+      density = densityEl.value;
+      const panel = document.getElementById('panel-left');
+      if (density === 'compact') panel.classList.add('compact'); else panel.classList.remove('compact');
+      render();
+    };
+    pageSizeEl.onchange = ()=>{
+      const val = pageSizeEl.value;
+      pageSize = (val === 'all') ? 'all' : parseInt(val,10);
+      page = 0; render();
+    };
+
+    function toast(msg){
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.textContent = msg;
+      toastsEl.appendChild(t);
+      setTimeout(()=>{ t.style.opacity = '0'; t.style.transform='translateY(4px)'; }, 2600);
+      setTimeout(()=> t.remove(), 3100);
+    }
+
+    /* =======================
+       CARD RENDERING
+    ======================= */
+    function winningIndices(grid){
+      const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      for (const L of lines){
+        const [a,b,c] = L;
+        if (grid[a] !== ' ' && grid[a] === grid[b] && grid[b] === grid[c]) return L;
+      }
+      return null;
+    }
+
+    function statusClass(status){
+      if (status==='playing') return 'playing';
+      if (status==='draw') return 'draw';
+      if (status==='win:X') return 'winX';
+      if (status==='win:O') return 'winO';
+      return '';
+    }
+
+    function renderCard(summary, fading){
+      const { room, grid, turn, players, status, last_move } = summary;
+      let card = document.getElementById(`room-${room}`);
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'card';
+        card.id = `room-${room}`;
+        card.innerHTML = `
+          <div class="header">
+            <div class="room">Salle ${room}</div>
+            <div class="status">—</div>
+          </div>
+          <div class="names">
+            <div class="x">X: <span class="namex">—</span></div>
+            <div class="o">O: <span class="nameo">—</span></div>
+          </div>
+          <div class="board"></div>
+          <div class="footer">
+            <div class="turn">Tour <span class="pill-turn who">—</span></div>
+            <button class="open" title="Copier le code">Copier le code</button>
+          </div>
+        `;
+        const btn = card.querySelector('.open');
+        btn.onclick = () => {
+          navigator.clipboard.writeText(room);
+          btn.textContent = 'Code copié';
+          setTimeout(()=> btn.textContent = 'Copier le code', 1200);
+        };
+        cardsEl.appendChild(card);
+        const board = card.querySelector('.board');
+        for (let i=0;i<9;i++){ const c=document.createElement('div'); c.className='cell'; board.appendChild(c); }
+      }
+
+      const st = card.querySelector('.status');
+      st.textContent = status;
+      st.className='status ' + statusClass(status);
+
+      card.querySelector('.namex').textContent = players?.X || '(libre)';
+      card.querySelector('.nameo').textContent = players?.O || '(libre)';
+
+      const who = card.querySelector('.who');
+      who.textContent = turn;
+      who.className = 'pill-turn who ' + (turn==='X'?'X':'O');
+
+      const cells = card.querySelectorAll('.board .cell');
+      for (let i=0;i<9;i++){
+        const v = grid[i] === ' ' ? '' : grid[i];
+        const cell = cells[i];
+        cell.textContent = v;
+        cell.className = 'cell' + (v?(' ' + v):'');
+        cell.classList.remove('last','win');
+      }
+      if (Number.isInteger(last_move)) cells[last_move].classList.add('last');
+      const win = winningIndices(grid);
+      if (win){ win.forEach(i => cells[i].classList.add('win')); }
+
+      if (fading) card.classList.add('fading'); else card.classList.remove('fading');
+    }
+
+    function removeCard(room){
+      const el=document.getElementById(`room-${room}`);
+      if (el) el.remove();
+    }
+
+    function computeList(){
+      const now = Date.now();
+      // Build array with filtering, search, TTL
+      let items = [];
+      for (const [room, rec] of store.entries()){
+        const s = rec.summary;
+        const playersStr = `${(s.players?.X||'').toLowerCase()} ${(s.players?.O||'').toLowerCase()}`;
+        const matchSearch = !searchTerm || room.toLowerCase().includes(searchTerm) || playersStr.includes(searchTerm);
+
+        // TTL logic
+        let include = true;
+        let fading = false;
+        if (s.status === 'win:X' || s.status === 'win:O' || s.status === 'draw'){
+          if (!rec.finishedAt) rec.finishedAt = now; // safety
+          const age = now - rec.finishedAt;
+          if (age >= FINISH_TTL_MS){
+            // remove from store and from DOM
+            store.delete(room);
+            removeCard(room);
+            continue; // skip
+          } else {
+            fading = age > (FINISH_TTL_MS * 0.66);
+          }
+        }
+
+        // Filter mode
+        if (filterMode === 'playing' && s.status !== 'playing') include = false;
+        if (filterMode === 'recent' && !(s.status!=='playing')) include = false;
+
+        if (include && matchSearch){
+          items.push({ room, rec, fading });
+        }
+      }
+
+      // Sort: playing first, then finished recent by recency
+      items.sort((a,b)=>{
+        const sa = a.rec.summary.status, sb = b.rec.summary.status;
+        if ((sa==='playing') !== (sb==='playing')) return (sa==='playing') ? -1 : 1;
+        const ta = a.rec.finishedAt || 0, tb = b.rec.finishedAt || 0;
+        return tb - ta;
+      });
+
+      return items;
+    }
+
+    function render(){
+      const items = computeList();
+      const total = items.length;
+
+      // Pagination
+      let start = 0, end = total;
+      if (pageSize !== 'all'){
+        const per = pageSize;
+        const maxPage = Math.max(0, Math.ceil(total / per) - 1);
+        if (page > maxPage) page = maxPage;
+        start = page * per;
+        end = Math.min(start + per, total);
+        prevBtns.forEach(b => b.disabled = page<=0);
+        nextBtns.forEach(b => b.disabled = page>=maxPage);
+        pageinfoEl.textContent = total ? `Affichées ${start+1}–${end} sur ${total}` : '—';
+      } else {
+        prevBtns.forEach(b => b.disabled = true);
+        nextBtns.forEach(b => b.disabled = true);
+        pageinfoEl.textContent = total ? `Affichées ${total} / ${total}` : '—';
+      }
+
+      // Ensure cards container has exactly the rendered set (we'll render/update visible, and hide others by removal during TTL or search change)
+      const visibleRooms = new Set();
+      for (let i=start;i<end;i++){
+        const { room, rec, fading } = items[i];
+        visibleRooms.add(room);
+        renderCard(rec.summary, fading);
+      }
+
+      // Update count
+      const playingCount = [...store.values()].filter(r=>r.summary.status==='playing').length;
+      countEl.textContent = `${playingCount} partie${playingCount>1?'s':''} en cours • ${store.size} au total`;
+
+      // Remove DOM cards that are not in store anymore (already handled in TTL), or outside current filter+page (optional: keep to avoid layout shift)
+      // We'll simply leave off-screen ones; not necessary to remove here.
+    }
+
+    /* =======================
+       DASHBOARD EVENTS
+    ======================= */
+    function upsert(summary){
+      const room = summary.room;
+      const rec = store.get(room) || {};
+      store.set(room, { ...rec, summary });  // preserve finishedAt if exists
+      render();
+    }
+
+    function markFinished(summary, result){
+      const room = summary.room;
+      const now = Date.now();
+      const prev = store.get(room) || {};
+      store.set(room, { ...prev, summary, finishedAt: now });
+      // small toast
+      const winner = (result==='win:X') ? (summary.players?.X||'X') :
+                     (result==='win:O') ? (summary.players?.O||'O') : null;
+      toast(winner ? `Victoire : ${winner}` : `Match nul — Salle ${room}`);
+      render();
+    }
+
+    function removeRoom(room){
+      store.delete(room);
+      const el=document.getElementById(`room-${room}`); if (el) el.remove();
+      render();
+    }
+
+    // Subscribe
+    socket.emit('dashboard_subscribe');
+
+    // Snapshot rooms + lobby
+    socket.on('dashboard_snapshot', ({ summaries, lobby }) => {
+      store.clear();
+      (summaries||[]).forEach(s => store.set(s.room, { summary: s }));
+      renderLobby(lobby||[]);
+      render();
+    });
+
+    // Lobby live
+    function renderLobby(list){
+      const lobbyEl = document.getElementById('lobby');
+      lobbyEl.innerHTML = '';
+      (list||[]).forEach(name => {
+        const span = document.createElement('span');
+        span.className = 'pill'; span.textContent = name;
+        lobbyEl.appendChild(span);
+      });
+    }
+    socket.on('dashboard_lobby', ({ lobby }) => renderLobby(lobby||[]));
+
+    // Rooms live
+    socket.on('dashboard_update', ({ summary }) => { if (summary) upsert(summary); });
+    socket.on('dashboard_roominfo', ({ summary }) => { if (summary) upsert(summary); });
+    socket.on('dashboard_result', ({ summary, result }) => {
+      if (!summary) return;
+      // tag finish time + fade
+      summary.status = result;
+      markFinished(summary, result);
+    });
+    socket.on('dashboard_reset', ({ summary }) => { if (summary) upsert(summary); });
+    socket.on('dashboard_remove', ({ room }) => { if (room) removeRoom(room); });
+
+    /* =======================
+       BRACKET RENDERING
+    ======================= */
+    const bracketEl = document.getElementById('bracket');
+    const championEl = document.getElementById('champion');
+    const btnStart = document.getElementById('btn-start');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const roundProgEl = document.getElementById('roundProgress');
+
+    function renderBracket(data){
+      bracketEl.innerHTML = '';
+      championEl.textContent = '';
+      const { active, round_index, rounds } = data || {};
+      // Progress computation
+      let currentDone = 0, currentTotal = 0;
+
+      (rounds || []).forEach((rnd, i) => {
+        const col = document.createElement('div');
+        col.className = 'round';
+        const title = document.createElement('h4');
+        title.textContent = `Round ${i+1}${i===round_index?' (en cours)':''}`;
+        col.appendChild(title);
+
+        (rnd||[]).forEach(m => {
+          const div = document.createElement('div');
+          div.className = 'match';
+
+          const x = m.x_name || '(?)';
+          const o = m.o_name || '(?)';
+          const statusText = m.status + (m.winner_name ? ' • ' + m.winner_name : '');
+
+          const names = document.createElement('div');
+          names.className = 'names';
+          // winner in green
+          if (m.winner_name && m.winner_name === x){
+            names.innerHTML = `<span class="winner">${x}</span><span>vs</span><span>${o}</span>`;
+          } else if (m.winner_name && m.winner_name === o){
+            names.innerHTML = `<span>${x}</span><span>vs</span><span class="winner">${o}</span>`;
+          } else {
+            names.innerHTML = `<span>${x}</span><span>vs</span><span>${o}</span>`;
+          }
+          div.appendChild(names);
+
+          const st = document.createElement('span');
+          st.className = 'status';
+          st.textContent = statusText;
+          div.appendChild(st);
+
+          col.appendChild(div);
+
+          // progress for current round
+          if (i === round_index){
+            if (m.status === 'done' || m.status === 'bye') currentDone++;
+            if (m.status) currentTotal++;
+          }
+        });
+
+        bracketEl.appendChild(col);
+      });
+
+      // round progress
+      if (currentTotal>0){
+        roundProgEl.textContent = `Round ${round_index+1} — ${currentDone}/${currentTotal} matchs terminés`;
+      } else {
+        roundProgEl.textContent = '';
+      }
+
+      // boutons
+      if (!active || (rounds||[]).length===0) {
+        btnStart.disabled = false;
+        btnNext.disabled = true;
+      } else {
+        btnStart.disabled = true;
+        // On n'active "suivant" qu'au signal explicite (ou quand full done)
+        btnNext.disabled = !(currentTotal>0 && currentDone===currentTotal);
+      }
+    }
+
+    socket.on('dashboard_bracket_snapshot', data => renderBracket(data));
+    socket.on('dashboard_bracket_update', data => renderBracket(data));
+
+    socket.on('tournament_round_complete', ({ round_index }) => {
+      // Autorise explicitement le bouton "tour suivant"
+      btnNext.disabled = false;
+      toast(`Round ${round_index+1} terminé`);
+    });
+
+    socket.on('tournament_champion', ({ name }) => {
+      championEl.textContent = `🏆 Champion : ${name}`;
+      btnNext.disabled = true; btnStart.disabled = false;
+      toast(`Champion : ${name}`);
+    });
+
+    socket.on('tournament_created', ({ rooms }) => {
+      toast(`Nouveau round : ${rooms.length} match${rooms.length>1?'s':''}`);
+    });
+
+    function startElim(){ socket.emit('tournament_start_elim'); }
+    function nextRound(){ socket.emit('tournament_next_round'); }
+    function resetTournament(){
+      const pwd = prompt('Mot de passe secret ?');
+      if (pwd === null || pwd === '') return;
+      socket.emit('tournament_reset', { password: pwd });
+    }
+    socket.on('tournament_reset_ok', () => {
+      toast('Tournoi réinitialisé');
+      // Réactiver le bouton suivant et désactiver le start selon statut
+      btnNext.disabled = true;
+      btnStart.disabled = false;
+    });
+  </script>
+</body>
+</html>

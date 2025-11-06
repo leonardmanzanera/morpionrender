@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morpion Multi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Poppins', sans-serif; }
+
+        :root {
+            --bg:#0a0a0a; --card:#1e1e1e; --txt:#eee; --x:#00ffff; --o:#ffd700;
+            --hover:#2a2a2a; --win:#0f0; --btn:#00bfff; --btn-hover:#00a0d8;
+            --ripple:rgba(255,255,255,0.5); --glow:rgba(0,191,255,0.1); --shadow:rgba(0,0,0,0.5);
+        }
+        [data-theme="light"] { --bg:#f5f5f5; --card:#fff; --txt:#111; --hover:#e0e0e0; --shadow:rgba(0,0,0,0.1); }
+
+        body {
+            background: var(--bg); color: var(--txt);
+            display: flex !important; justify-content: center !important; align-items: center !important;
+            min-height: 100vh !important; padding: 0 !important; margin: 0 !important;
+            transition: background .3s;
+        }
+
+        .glow { position: fixed; inset: 0; background: radial-gradient(circle at 50% 50%, var(--glow), transparent 70%); pointer-events: none; z-index: -1; opacity: .8; }
+
+        .wrapper { position: fixed !important; top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important; width: 100% !important; max-width: 500px !important; z-index: 9999 !important; }
+
+        .card {
+            background: var(--card); padding: 32px; border-radius: 20px;
+            width: 100%; text-align: center;
+            box-shadow: 0 16px 48px var(--shadow);
+            animation: fadeInUp .6s ease-out;
+            position: relative;
+            min-height: 430px;
+            display: flex; flex-direction: column;
+            gap: 10px;
+        }
+
+        h2 { font-size: 28px; font-weight: 700; margin-bottom: 10px; background: linear-gradient(45deg, var(--x), var(--o)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .theme-toggle {
+            position: absolute !important; bottom: 16px !important; right: 16px !important;
+            background: var(--hover); border: none; font-size: 20px; cursor: pointer; color: var(--txt);
+            opacity: .7; width: 44px; height: 44px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; transition: all .2s; z-index: 10;
+        }
+        .theme-toggle:hover { opacity: 1; transform: scale(1.1); background: var(--btn); }
+
+        button, input { width: 100%; padding: 12px; font-size: 16px; font-weight: 600; border: none; border-radius: 12px; transition: all .2s; position: relative; overflow: hidden; }
+        button { background: var(--btn); color: #fff; cursor: pointer; margin-top: 6px; }
+        button:hover { background: var(--btn-hover); transform: translateY(-1px); }
+        input { background: var(--hover); color: var(--txt); margin-top: 6px; }
+
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .board { display: grid; grid-template: repeat(3,1fr)/repeat(3,1fr); gap: 10px; margin: 8px auto; width: min(300px, 85%); aspect-ratio: 1; }
+        .cell {
+            background: var(--hover); font-size: clamp(36px,10vw,56px); font-weight: 900;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 14px; transition: all .2s;
+            box-shadow: 0 6px 16px var(--shadow), inset 0 2px 4px rgba(255,255,255,.05);
+        }
+        .cell.X { color: var(--x); text-shadow: 0 0 12px var(--x); }
+        .cell.O { color: var(--o); text-shadow: 0 0 12px var(--o); }
+
+        #status { font-size: 16px; font-weight: 600; margin-top: 6px; }
+        .spectators { font-size: 13px; opacity: .85; margin-top: 2px; }
+
+        .quit { background: #ff3b30; }
+        .quit:hover { background: #ff2a1f; }
+
+        .hidden { display: none !important; }
+
+        /* Overlay résultat */
+        #result-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.92); display:flex; justify-content:center; align-items:center; z-index:9999; backdrop-filter:blur(10px); opacity:0; visibility:hidden; transition:opacity .4s ease, visibility .4s; }
+        #result-overlay.show { opacity:1; visibility:visible; }
+        .result-container { text-align:center; }
+        #result-image { max-width:90%; max-height:52vh; border-radius:20px; box-shadow:0 20px 40px rgba(0,0,0,.7); }
+        .replay-btn { background:#00c853; margin-top:12px; }
+        .replay-btn:hover { background:#00b04a; }
+        #replay-wait { color:#ddd; font-size:14px; margin-top:6px; min-height:18px; }
+    </style>
+</head>
+<body>
+<div class="glow"></div>
+
+<div class="wrapper">
+    <!-- MENU -->
+    <div id="menu" class="card">
+        <h2>Morpion Multi</h2>
+
+        <input id="name" placeholder="Ton pseudo (ex: Athena)">
+
+        <div class="row">
+            <button onclick="create()">Créer Partie</button>
+            <button onclick="toggleTheme()" class="theme-toggle">🌙</button>
+        </div>
+
+        <hr style="border:1px solid #333; margin:10px 0;">
+
+        <input id="room" placeholder="Code partie (ex: AB12)">
+        <div class="row">
+            <button onclick="join()">Rejoindre</button>
+            <button onclick="spectate()">Spectateur</button>
+        </div>
+
+        <hr style="border:1px solid #333; margin:10px 0;">
+        <div class="row">
+            <button id="btn-treg" style="background:#6c5ce7" onclick="tournamentRegister()">S’inscrire au tournoi</button>
+            <button id="btn-tunreg" style="background:#b33939" onclick="tournamentUnregister()">Se désinscrire</button>
+        </div>
+        <small id="t-status" style="opacity:.8;margin-top:6px;">Statut tournoi : non inscrit</small>
+
+        <button style="background:#0984e3; margin-top:12px" onclick="openDashboard()">Dashboard (présentateur)</button>
+    </div>
+
+    <!-- JEU -->
+    <div id="game" class="card hidden">
+        <h2>Partie: <span id="code" class="code" onclick="copyCode()" style="cursor:pointer;"></span></h2>
+        <div id="status">Tour de O</div>
+        <div class="spectators"><span id="players-line"></span> • Spectateurs: <span id="spectators-list">0</span></div>
+        <div id="board" class="board"></div>
+
+        <div class="chat" style="display:grid; grid-template-rows:auto 1fr auto; gap:8px; background: rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:10px; margin-top:6px;">
+            <div class="chat-header" style="font-weight:700; text-align:left; font-size:14px; opacity:.9;">Chat</div>
+            <div id="chat-messages" class="chat-messages" style="height:160px; overflow-y:auto; text-align:left; padding-right:4px; border-radius:8px; background: rgba(0,0,0,0.15);"></div>
+            <div class="chat-input" style="display:grid; grid-template-columns:1fr auto; gap:8px;">
+                <input id="chat-input" placeholder="Écris un message et appuie sur Entrée">
+                <button onclick="sendChat()">Envoyer</button>
+            </div>
+        </div>
+
+        <div class="row">
+            <button class="quit" onclick="quitGame()">Quitter</button>
+            <button onclick="toggleTheme()">🌙</button>
+        </div>
+    </div>
+</div>
+
+<!-- Overlay résultat -->
+<div id="result-overlay" class="hidden">
+    <div class="result-container">
+        <h2>Résultat de la partie</h2>
+        <img id="result-image" src="" alt="Résultat">
+        <button id="replay-btn" class="replay-btn" onclick="replay()">Rejouer</button>
+        <div id="replay-wait"></div>
+    </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+    const socket = io();
+    let room = null, mySymbol = null;
+
+    const $ = id => document.getElementById(id);
+    function getName(){ return ($('name').value || localStorage.getItem('name') || '').trim() || 'Anonyme'; }
+    $('name').value = localStorage.getItem('name') || '';
+
+    // Tentative de reconnexion automatique à la dernière partie en cours si
+    // l'utilisateur actualise la page. Lors de la connexion du socket, on
+    // vérifie l'existence d'une room stockée dans localStorage et on émet
+    // immédiatement join_game pour retrouver la partie.
+    socket.on('connect', () => {
+        const last = localStorage.getItem('last_room');
+        if (last) {
+            const nm = getName();
+            localStorage.setItem('name', nm);
+            socket.emit('join_game', { room: last.trim().toUpperCase(), name: nm });
+        }
+    });
+
+    function toggleTheme() {
+        const isLight = document.body.getAttribute('data-theme') === 'light';
+        document.body.setAttribute('data-theme', isLight ? 'dark' : 'light');
+        localStorage.setItem('theme', isLight ? 'dark' : 'light');
+        document.querySelectorAll('.theme-toggle').forEach(btn => { btn.innerText = isLight ? '🌙' : '☀️'; });
+    }
+    if (localStorage.getItem('theme') === 'light') toggleTheme();
+
+    function openDashboard(){ window.open('/dashboard','_blank'); }
+
+    // --- Overlay / reset local ---
+    function closeResultOverlay(){
+        const overlay = $('result-overlay');
+        overlay.classList.remove('show');
+        overlay.classList.add('hidden');
+        $('replay-btn').disabled = false;
+        $('replay-wait').textContent = '';
+    }
+    function resetLocalUIForNewGame(){
+        closeResultOverlay();
+        $('chat-messages').innerHTML = '';
+        const board = $('board'); board.innerHTML = '';
+    }
+
+    // --- Jeu : créer / rejoindre / spectateur ---
+    function create() { const name = getName(); localStorage.setItem('name', name); socket.emit('create_game', { name }); }
+    function join()   { const name = getName(); localStorage.setItem('name', name); const r=$('room').value.trim(); if (r) socket.emit('join_game', { room:r, name }); }
+    function spectate(){ const name = getName(); localStorage.setItem('name', name); const r=$('room').value.trim(); if (r) socket.emit('join_game', { room:r, name }); }
+    function quitGame(){
+        if (confirm('Quitter ?')){
+            // On efface la dernière room pour éviter de se reconnecter automatiquement à une partie quittée volontairement
+            localStorage.removeItem('last_room');
+            location.reload();
+        }
+    }
+    function copyCode(){ navigator.clipboard.writeText(room); alert('Code copié !'); }
+
+    // --- Tournoi : s'inscrire / se désinscrire ---
+    function tournamentRegister(){
+        const name = getName(); localStorage.setItem('name', name);
+        socket.emit('tournament_register', { name });
+    }
+    function tournamentUnregister(){
+        socket.emit('tournament_unregister');
+    }
+    socket.on('tournament_registered', ({ok})=>{
+        $('t-status').textContent = ok ? 'Statut tournoi : inscrit (en attente de lancement)' : 'Statut tournoi : non inscrit';
+    });
+
+    // --- Événements socket principaux ---
+    socket.on('game_created', d => {
+        room = d.room;
+        // Mémoriser la room dans laquelle on joue afin de pouvoir se reconnecter automatiquement après un rafraîchissement
+        localStorage.setItem('last_room', room);
+        $('menu').classList.add('hidden');
+        $('game').classList.remove('hidden');
+        $('code').innerText = room;
+        $('status').innerText = 'En attente du joueur O...';
+        resetLocalUIForNewGame();
+    });
+
+    // Fermeture forcée de l’overlay (utilisée au passage de round)
+    socket.on('force_clear', () => {
+        resetLocalUIForNewGame();
+    });
+
+    socket.on('start_game', d => {
+        // Double sécurité : on ferme l’overlay et on nettoie l’UI
+        resetLocalUIForNewGame();
+        room = d.room; mySymbol = d.my_symbol;
+        // Mémoriser la room dans laquelle on joue afin de pouvoir se reconnecter automatiquement après un rafraîchissement
+        localStorage.setItem('last_room', room);
+        $('menu').classList.add('hidden');
+        $('game').classList.remove('hidden');
+        $('code').innerText = room;
+        update(d);
+    });
+
+    socket.on('room_info', info => {
+        const p = info.players || {};
+        const x = p.X ? `X: ${p.X}` : 'X: (libre)';
+        const o = p.O ? `O: ${p.O}` : 'O: (libre)';
+        $('players-line').innerText = `${x} | ${o}`;
+        const specs = info.spectators || [];
+        $('spectators-list').innerText = specs.length ? specs.join(', ') : '0';
+    });
+
+    socket.on('error', d => { alert(d.msg); });
+
+    socket.on('win', d => { highlightWin(d.winner); showResultImage(d.winner === mySymbol ? 'win' : 'lose'); });
+    socket.on('draw', () => { showResultImage('draw'); });
+
+    socket.on('replay_waiting', d => {
+        if (d.count < d.total) { $('replay-wait').textContent = `En attente de l'autre joueur… (${d.count}/${d.total})`; }
+        else { $('replay-wait').textContent = ''; }
+    });
+
+    socket.on('reset_game', d => {
+        resetLocalUIForNewGame();
+        update(d);
+    });
+
+    socket.on('update', d => { update(d); });
+
+    function update(d) {
+        const board = $('board');
+        board.innerHTML = '';
+        d.grid.forEach((v, i) => {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            if (v !== ' ') { cell.classList.add(v); cell.innerText = v; }
+            else {
+                const myTurn = (d.turn === mySymbol);
+                if (myTurn) cell.onclick = () => socket.emit('play', { idx: i });
+                else { cell.style.opacity = '0.5'; cell.style.cursor = 'not-allowed'; }
+            }
+            board.appendChild(cell);
+        });
+        $('status').innerText = `Tour de ${d.turn}`;
+    }
+
+    function highlightWin(sym) {
+        const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        const cells = document.querySelectorAll('.cell');
+        lines.forEach(l => { if (l.every(i => cells[i].innerText === sym)) l.forEach(i => cells[i].classList.add('win')); });
+    }
+
+    // Affiche une image de fin de partie aléatoire. On dispose désormais
+    // de plusieurs variantes pour chaque type de résultat afin de ne pas
+    // toujours afficher la même illustration. Les fichiers doivent être
+    // présents dans le dossier ``static/videos`` sous les noms
+    // win.gif, win1.gif, win2.gif, win3.gif, lose.gif, lose1.gif, lose2.gif,
+    // lose3.gif, draw.gif, draw1.gif, draw2.gif et draw3.gif.
+    function showResultImage(type) {
+        const overlay = document.getElementById('result-overlay');
+        const img = document.getElementById('result-image');
+        let files;
+        if (type === 'win') {
+            files = ['win.gif', 'win1.gif', 'win2.gif', 'win3.gif'];
+        } else if (type === 'lose') {
+            files = ['lose.gif', 'lose1.gif', 'lose2.gif', 'lose3.gif'];
+        } else {
+            files = ['draw.gif', 'draw1.gif', 'draw2.gif', 'draw3.gif'];
+        }
+        const choice = files[Math.floor(Math.random() * files.length)];
+        img.src = `/static/videos/${choice}`;
+        overlay.classList.remove('hidden');
+        overlay.classList.add('show');
+    }
+    function replay() { document.getElementById('replay-btn').disabled = true; socket.emit('replay_request'); }
+
+    // Chat
+    const chatMessages = document.getElementById('chat-messages');
+    function sendChat() {
+        const input = document.getElementById('chat-input');
+        const txt = (input.value || '').trim(); if (!txt) return;
+        socket.emit('chat_msg', { text: txt }); input.value = '';
+    }
+    document.getElementById('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+    socket.on('chat_msg', d => {
+        const el = document.createElement('div');
+        el.className = 'msg';
+        const role = d.symbol === 'X' || d.symbol === 'O' ? ` (${d.symbol})` : ' (👀)';
+        el.innerHTML = `<div class="meta">${d.name}${role}</div><div class="text">${escapeHtml(d.text)}</div>`;
+        chatMessages.appendChild(el);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    });
+    function escapeHtml(str){return str.replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));}
+</script>
+</body>
+</html>
